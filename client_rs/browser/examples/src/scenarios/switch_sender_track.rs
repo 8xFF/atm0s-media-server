@@ -13,7 +13,7 @@ pub async fn switch(runtime: &mut BrowserRuntime) -> Result<BrowserStream, Clien
         .dyn_into::<web_sys::MediaStreamTrack>()
         .map_err(|_| ClientError::InvalidInput("replacement capture has no video track".into()))?;
     let source_id = track.id();
-    runtime.register_track(source_id.clone(), track.clone());
+    runtime.register_track(source_id.clone(), Clone::clone(&track));
     let result = replace(runtime, source_id).await;
     if let Err(error) = result {
         track.stop();

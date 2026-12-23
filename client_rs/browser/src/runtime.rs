@@ -48,7 +48,7 @@ impl BrowserRuntime {
     }
     pub async fn attach_track(&self, name: &str, source_id: &str) -> Result<(), JsValue> {
         let transceiver = self.core.peer.transceiver(name).cloned().ok_or_else(|| JsValue::from_str("unknown transceiver"))?;
-        let track = self.core.peer.track(source_id).ok_or_else(|| JsValue::from_str("unknown track"))?.0.clone();
+        let track = Clone::clone(&self.core.peer.track(source_id).ok_or_else(|| JsValue::from_str("unknown track"))?.0);
         self.core.peer.peer().replace_track(&transceiver, Some(&track)).await
     }
     pub fn pump_browser_events(&mut self, now: u64) {

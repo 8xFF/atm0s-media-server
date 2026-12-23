@@ -227,7 +227,7 @@ impl WebRtcPeer for BrowserWebRtcPeer {
                 Effect::ReplaceTrack { name, source_id, .. } => {
                     let transceiver = self.transceivers.get(&name).cloned().ok_or_else(|| ClientError::InvalidInput(format!("unknown transceiver {name}")))?;
                     let track = match source_id.as_deref() {
-                        Some(id) => Some(self.tracks.get(id).ok_or_else(|| ClientError::InvalidInput(format!("unknown track {id}")))?.0.clone()),
+                        Some(id) => Some(Clone::clone(&self.tracks.get(id).ok_or_else(|| ClientError::InvalidInput(format!("unknown track {id}")))?.0)),
                         None => None,
                     };
                     self.peer

@@ -96,7 +96,7 @@ impl Session {
     }
 
     async fn configure_tracks(&mut self) -> Result<(), JsValue> {
-        self.runtime.register_stream("local", self.local.0 .0.clone());
+        self.runtime.register_stream("local", Clone::clone(&self.local.0 .0));
         for (kind, tracks, name) in [
             (Kind::Audio, self.local.0 .0.get_audio_tracks(), "audio_main"),
             (Kind::Video, self.local.0 .0.get_video_tracks(), "video_main"),
@@ -105,7 +105,7 @@ impl Session {
                 continue;
             }
             let track = tracks.get(0).dyn_into::<web_sys::MediaStreamTrack>()?;
-            self.runtime.register_track(track.id(), track.clone());
+            self.runtime.register_track(track.id(), Clone::clone(&track));
             self.runtime
                 .command(Command::CreateSender {
                     name: name.into(),

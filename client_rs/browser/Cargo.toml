@@ -35,3 +35,8 @@ default = []
 name = "http_deadline_probe"
 path = "tests/http_deadline_probe/probe.rs"
 crate-type = ["cdylib"]
+
+[[example]]
+name = "track_identity_probe"
+path = "tests/track_identity_probe/probe.rs"
+crate-type = ["cdylib"]
