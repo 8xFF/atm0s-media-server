@@ -229,13 +229,15 @@ impl<ES: MediaEdgeSecure> TransportWebrtcInternal for TransportWebrtcSdk<ES> {
                         )))));
                 }
             }
-            State::Reconnecting { at } if now - *at >= Duration::from_secs(TIMEOUT_SEC) => {
-                log::info!("[TransportWebrtcSdk] reconnect timed out after {:?} => switched to Disconnected", now - *at);
-                self.state = State::Disconnected;
-                self.queue
-                    .push_back(InternalOutput::TransportOutput(TransportOutput::Event(TransportEvent::State(TransportState::Disconnected(Some(
-                        TransportError::Timeout,
-                    ))))));
+            State::Reconnecting { at } => {
+                if now - *at >= Duration::from_secs(TIMEOUT_SEC) {
+                    log::info!("[TransportWebrtcSdk] reconnect timed out after {:?} => switched to Disconnected", now - *at);
+                    self.state = State::Disconnected;
+                    self.queue
+                        .push_back(InternalOutput::TransportOutput(TransportOutput::Event(TransportEvent::State(TransportState::Disconnected(Some(
+                            TransportError::Timeout,
+                        ))))));
+                }
             }
             _ => {}
         }
@@ -974,7 +976,7 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt.clone(), ip);
         assert_eq!(transport.pop_output(now), None);
 
@@ -1018,8 +1020,8 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let gateway_jwt = MediaGatewaySecureJwt::new(b"123456789012".as_slice(), Arc::new(DumpAppStorage::default()));
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let gateway_jwt = MediaGatewaySecureJwt::new(b"1234".as_slice(), Arc::new(DumpAppStorage::default()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt.clone(), ip);
         assert_eq!(transport.pop_output(now), None);
 
@@ -1095,8 +1097,8 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let gateway_jwt = MediaGatewaySecureJwt::new(b"123456789012".as_slice(), Arc::new(DumpAppStorage::default()));
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let gateway_jwt = MediaGatewaySecureJwt::new(b"1234".as_slice(), Arc::new(DumpAppStorage::default()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt.clone(), ip);
         assert_eq!(transport.pop_output(now), None);
 
@@ -1158,7 +1160,7 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt.clone(), ip);
         assert_eq!(transport.pop_output(now), None);
 
@@ -1186,7 +1188,7 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt.clone(), ip);
         assert_eq!(transport.pop_output(now), None);
 
@@ -1214,7 +1216,7 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt.clone(), ip);
         assert_eq!(transport.pop_output(now), None);
 
@@ -1257,7 +1259,7 @@ mod tests {
 
         let now = Instant::now();
         let ip = IpAddr::V4(Ipv4Addr::LOCALHOST);
-        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"123456789012".as_slice()));
+        let secure_jwt = Arc::new(MediaEdgeSecureJwt::from(b"1234".as_slice()));
         let channel_id = create_channel_id();
         let mut transport = TransportWebrtcSdk::new(app, req, Some("extra_data".to_string()), secure_jwt, ip);
 

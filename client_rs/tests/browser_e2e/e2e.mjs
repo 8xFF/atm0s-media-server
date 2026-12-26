@@ -14,7 +14,7 @@ await fs.mkdir(artifacts, { recursive: true });
 
 async function tokenFor(room, peer) {
   const response = await fetch(`${gateway}/token/webrtc`, {
-    method: 'POST', headers: { Authorization: `Bearer ${process.env.CLIENT_RS_APP_SECRET || 'insecure-secret'}`, 'Content-Type': 'application/json' },
+    method: 'POST', headers: { Authorization: `Bearer ${process.env.CLIENT_RS_APP_SECRET || 'insecure'}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ room, peer, ttl: 7200, record: false }), signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) throw new Error(`Token issuer HTTP ${response.status}`);

@@ -46,12 +46,6 @@ impl MultiTenancyStorage {
     }
 }
 
-impl Default for MultiTenancyStorage {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl AppStorage for MultiTenancyStorage {
     fn validate_app(&self, secret: &str) -> Option<AppContext> {
         let secret: AppSecret = secret.to_owned().into();

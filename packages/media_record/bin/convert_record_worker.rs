@@ -103,7 +103,7 @@ struct Args {
     multi_tenancy_sync_interval_ms: u64,
 
     /// Cluster secret key used for secure communication between nodes.
-    #[arg(env, long, default_value = "insecure-secret")]
+    #[arg(env, long, default_value = "insecure")]
     secret: String,
 }
 

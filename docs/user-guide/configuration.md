@@ -24,7 +24,7 @@ Options:
       --sdn-port <SDN_PORT>    Sdn port [env: SDN_PORT=] [default: 0]
       --zone-id <ZONE_ID>  Sdn group [env: ZONE_ID=] [default: 0x000000]
       --node-index <NODE_INDEX>      Current Node Index in zone [env: NODE_INDEX=] [default: 1]
-      --secret <SECRET>        Cluster Secret Key, at least 12 bytes [env: SECRET=] [default: insecure-secret]
+      --secret <SECRET>        Cluster Secret Key [env: SECRET=] [default: insecure]
       --seeds <SEEDS>          Neighbors [env: SEEDS=]
   -h, --help                   Print help
   -V, --version                Print version

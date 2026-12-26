@@ -26,7 +26,6 @@ mod utils;
 #[cfg(feature = "gateway")]
 #[derive(rust_embed::RustEmbed)]
 #[folder = "public/media"]
-#[cfg_attr(debug_assertions, allow(dead_code))] // only served by release builds
 pub struct PublicMediaFiles;
 
 #[derive(Debug, Default, Object, Deserialize)]

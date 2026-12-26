@@ -28,7 +28,7 @@ CLIENT_RS_GATEWAY=http://127.0.0.1:13100 \
   bash client_rs/tests/browser_e2e/run_e2e.sh
 ```
 
-The runner requests a scoped token for each peer. `CLIENT_RS_APP_SECRET` defaults to `insecure-secret` for local development and stays in the test process. An external gateway must expose the compatible token issuer.
+The runner requests a scoped token for each peer. `CLIENT_RS_APP_SECRET` defaults to `insecure` for local development and stays in the test process. An external gateway must expose the compatible token issuer.
 
 ## Manual examples
 

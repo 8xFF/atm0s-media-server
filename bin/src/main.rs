@@ -10,16 +10,6 @@ use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, Env
 const MAX_ZONE_ID: u32 = 1u32 << 24;
 
 /// Scalable Media Server solution for WebRTC, RTMP, and SIP.
-/// HS256 signing keys shorter than this are rejected by the JWT library.
-const MIN_SECRET_BYTES: usize = 12;
-
-fn parse_secret(secret: &str) -> Result<String, String> {
-    if secret.len() < MIN_SECRET_BYTES {
-        return Err(format!("secret must be at least {MIN_SECRET_BYTES} bytes"));
-    }
-    Ok(secret.to_owned())
-}
-
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
 struct Args {
@@ -77,7 +67,7 @@ struct Args {
     enable_ipv6: bool,
 
     /// Cluster secret key used for secure communication between nodes.
-    #[arg(env, long, default_value = "insecure-secret", value_parser = parse_secret)]
+    #[arg(env, long, default_value = "insecure")]
     secret: String,
 
     /// Addresses of neighboring nodes for cluster communication.

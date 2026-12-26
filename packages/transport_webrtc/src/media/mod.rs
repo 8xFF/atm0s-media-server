@@ -269,17 +269,17 @@ mod tests {
 
     #[test]
     fn test_rid_to_spatial() {
-        let rid0 = Rid::from_array(*b"00000000");
+        let rid0 = Rid::from_array([b'0', b'0', b'0', b'0', b'0', b'0', b'0', b'0']);
         assert_eq!(rid_to_spatial(&rid0), 0);
 
-        let rid1 = Rid::from_array(*b"10000000");
+        let rid1 = Rid::from_array([b'1', b'0', b'0', b'0', b'0', b'0', b'0', b'0']);
         assert_eq!(rid_to_spatial(&rid1), 1);
 
-        let rid2 = Rid::from_array(*b"20000000");
+        let rid2 = Rid::from_array([b'2', b'0', b'0', b'0', b'0', b'0', b'0', b'0']);
         assert_eq!(rid_to_spatial(&rid2), 2);
 
         // other values should be 0
-        let rid3 = Rid::from_array(*b"30000000");
+        let rid3 = Rid::from_array([b'3', b'0', b'0', b'0', b'0', b'0', b'0', b'0']);
         assert_eq!(rid_to_spatial(&rid3), 0);
     }
 

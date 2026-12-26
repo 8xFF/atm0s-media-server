@@ -38,7 +38,7 @@ Then open:
 - Gateway API docs: `http://localhost:3000/token/ui`, `http://localhost:3000/webrtc/ui`, `http://localhost:3000/whip/ui`, `http://localhost:3000/whep/ui`, `http://localhost:3000/rtpengine/ui`
 - Gateway samples: `http://localhost:3000/samples/whip/` and `http://localhost:3000/samples/whep/`
 
-Use the same `--secret` value for nodes that need to join the same cluster. The secret must be at least 12 bytes. The default is `insecure-secret` and is suitable only for local development.
+Use the same `--secret` value for nodes that need to join the same cluster. The default is `insecure` and is suitable only for local development.
 
 ## Separate Local Nodes
 

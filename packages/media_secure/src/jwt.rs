@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn token_root_test() {
-        let secure_key = b"123456789012";
+        let secure_key = b"12345678";
 
         let gateway_jwt = MediaGatewaySecureJwt::new(secure_key.as_slice(), Arc::new(DumpAppStorage::default()));
         let edge_jwt = MediaEdgeSecureJwt::from(secure_key.as_slice());
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn token_child_app_test() {
-        let secure_key = b"123456789012";
+        let secure_key = b"12345678";
 
         let gateway_jwt = MediaGatewaySecureJwt::new(secure_key.as_slice(), Arc::new(DumpAppStorage::default()));
         let edge_jwt = MediaEdgeSecureJwt::from(secure_key.as_slice());
@@ -218,7 +218,7 @@ mod tests {
             value: u8,
         }
 
-        let secure_key = b"123456789012";
+        let secure_key = b"12345678";
 
         let gateway_jwt = MediaGatewaySecureJwt::new(secure_key.as_slice(), Arc::new(DumpAppStorage::default()));
         let edge_jwt = MediaEdgeSecureJwt::from(secure_key.as_slice());

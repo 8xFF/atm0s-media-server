@@ -166,7 +166,7 @@ impl Storage {
 
 impl Storage {
     pub fn on_tick(&mut self, now: u64) {
-        for zone in self.zones.values_mut() {
+        for (_, zone) in self.zones.iter_mut() {
             zone.consoles.retain(|_, g| g.last_updated + NODE_TIMEOUT > now);
             zone.gateways.retain(|_, g| g.last_updated + NODE_TIMEOUT > now);
             zone.medias.retain(|_, g| g.last_updated + NODE_TIMEOUT > now);
@@ -269,8 +269,8 @@ impl Storage {
 
     pub fn consoles(&self) -> Vec<ConsoleNode> {
         self.zones
-            .values()
-            .flat_map(|z| {
+            .iter()
+            .flat_map(|(_id, z)| {
                 z.consoles
                     .iter()
                     .map(|(id, g)| ConsoleNode {

@@ -49,7 +49,6 @@ allow = [
   "BSD-2-Clause",                           # https://tldrlegal.com/license/bsd-2-clause-license-(freebsd)
   "BSD-3-Clause",                           # https://tldrlegal.com/license/bsd-3-clause-license-(revised)
   "BSL-1.0",                                # https://tldrlegal.com/license/boost-software-license-1.0-explained
-  "CDLA-Permissive-2.0",                    # https://spdx.org/licenses/CDLA-Permissive-2.0.html - Mozilla root certificates in webpki-roots
   "CC0-1.0",                                # https://creativecommons.org/publicdomain/zero/1.0/
   "ISC",                                    # https://tldrlegal.com/license/-isc-license
   "LicenseRef-UFL-1.0",                     # https://tldrlegal.com/license/ubuntu-font-license,-1.0 - no official SPDX, see https://github.com/emilk/egui/issues/2321
