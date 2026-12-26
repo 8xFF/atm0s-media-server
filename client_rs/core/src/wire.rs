@@ -19,43 +19,58 @@ pub(crate) fn response_matches(kind: ResponseKind, response: &session::response:
             | (ResponseKind::Mixer, session::response::Response::Features(_))
     )
 }
-fn kind_proto(k: Kind) -> i32 {
-    k.into()
-}
-fn sender_proto(s: &SenderState) -> shared::Sender {
-    shared::Sender {
-        kind: kind_proto(s.kind),
-        name: s.name.clone(),
-        state: Some(shared::sender::State {
-            config: Some(shared::sender::Config {
-                priority: s.config.priority,
-                bitrate: s.config.bitrate,
-            }),
-            source: s.source.as_ref().map(|id| shared::sender::Source {
-                id: id.clone(),
-                screen: s.source_screen,
-                metadata: s.source_metadata.clone(),
-            }),
-        }),
+fn source_proto(s: &Source) -> shared::receiver::Source {
+    shared::receiver::Source {
+        peer: s.peer.clone(),
+        track: s.track.clone(),
     }
 }
-fn receiver_proto(r: &ReceiverState) -> shared::Receiver {
-    shared::Receiver {
-        kind: kind_proto(r.kind),
-        name: r.name.clone(),
-        state: Some(shared::receiver::State {
-            config: Some(shared::receiver::Config {
-                priority: r.config.priority,
-                max_spatial: r.config.max_spatial,
-                max_temporal: r.config.max_temporal,
-                min_spatial: r.config.min_spatial,
-                min_temporal: r.config.min_temporal,
-            }),
-            source: r.source.as_ref().map(|s| shared::receiver::Source {
-                peer: s.peer.clone(),
-                track: s.track.clone(),
-            }),
-        }),
+fn sender_config(s: &SenderState) -> shared::sender::Config {
+    shared::sender::Config {
+        priority: s.config.priority,
+        bitrate: s.config.bitrate,
+    }
+}
+fn sender_source(s: &SenderState) -> Option<shared::sender::Source> {
+    s.source.as_ref().map(|id| shared::sender::Source {
+        id: id.clone(),
+        screen: s.source_screen,
+        metadata: s.source_metadata.clone(),
+    })
+}
+fn receiver_config(r: &ReceiverState) -> shared::receiver::Config {
+    shared::receiver::Config {
+        priority: r.config.priority,
+        max_spatial: r.config.max_spatial,
+        max_temporal: r.config.max_temporal,
+        min_spatial: r.config.min_spatial,
+        min_temporal: r.config.min_temporal,
+    }
+}
+fn tracks_proto(senders: &[SenderState], receivers: &[ReceiverState]) -> shared::Tracks {
+    shared::Tracks {
+        receivers: receivers
+            .iter()
+            .map(|r| shared::Receiver {
+                kind: r.kind.into(),
+                name: r.name.clone(),
+                state: Some(shared::receiver::State {
+                    config: Some(receiver_config(r)),
+                    source: r.source.as_ref().map(source_proto),
+                }),
+            })
+            .collect(),
+        senders: senders
+            .iter()
+            .map(|s| shared::Sender {
+                kind: s.kind.into(),
+                name: s.name.clone(),
+                state: Some(shared::sender::State {
+                    config: Some(sender_config(s)),
+                    source: sender_source(s),
+                }),
+            })
+            .collect(),
     }
 }
 pub(crate) fn join_proto(j: &JoinConfig) -> session::RoomJoin {
@@ -74,14 +89,7 @@ pub(crate) fn join_proto(j: &JoinConfig) -> session::RoomJoin {
             mixer: Some(features::mixer::Config {
                 mode: m.mode,
                 outputs: (0..m.outputs).map(|i| format!("audio_{i}")).collect(),
-                sources: m
-                    .sources
-                    .iter()
-                    .map(|s| shared::receiver::Source {
-                        peer: s.peer.clone(),
-                        track: s.track.clone(),
-                    })
-                    .collect(),
+                sources: m.sources.iter().map(source_proto).collect(),
             }),
         }),
         metadata: j.metadata.clone(),
@@ -91,69 +99,41 @@ pub(crate) fn gateway_request(version: &str, join: Option<&JoinConfig>, senders:
     gateway::ConnectRequest {
         version: version.into(),
         join: join.map(join_proto),
-        tracks: Some(shared::Tracks {
-            receivers: receivers.iter().map(receiver_proto).collect(),
-            senders: senders.iter().map(sender_proto).collect(),
-        }),
+        tracks: Some(tracks_proto(senders, receivers)),
         sdp: sdp.into(),
     }
 }
 pub(crate) fn update_sdp_request(senders: &[SenderState], receivers: &[ReceiverState], sdp: &str) -> session::Request {
     session_request(session::request::session::Request::Sdp(session::request::session::UpdateSdp {
-        tracks: Some(shared::Tracks {
-            receivers: receivers.iter().map(receiver_proto).collect(),
-            senders: senders.iter().map(sender_proto).collect(),
-        }),
+        tracks: Some(tracks_proto(senders, receivers)),
         sdp: sdp.into(),
     }))
 }
+fn request(request: session::request::Request) -> session::Request {
+    session::Request { req_id: 0, request: Some(request) }
+}
 pub(crate) fn session_request(r: session::request::session::Request) -> session::Request {
-    session::Request {
-        req_id: 0,
-        request: Some(session::request::Request::Session(session::request::Session { request: Some(r) })),
-    }
+    request(session::request::Request::Session(session::request::Session { request: Some(r) }))
 }
-pub(crate) fn receiver_request(r: &ReceiverState, attach: bool) -> session::Request {
-    let req = if attach {
-        session::request::receiver::Request::Attach(session::request::receiver::Attach {
-            source: r.source.as_ref().map(|s| shared::receiver::Source {
-                peer: s.peer.clone(),
-                track: s.track.clone(),
-            }),
-            config: Some(shared::receiver::Config {
-                priority: r.config.priority,
-                max_spatial: r.config.max_spatial,
-                max_temporal: r.config.max_temporal,
-                min_spatial: r.config.min_spatial,
-                min_temporal: r.config.min_temporal,
-            }),
-        })
-    } else {
-        session::request::receiver::Request::Detach(session::request::receiver::Detach {})
+pub(crate) enum ReceiverAction {
+    Attach,
+    Detach,
+    Config,
+}
+pub(crate) fn receiver_request(r: &ReceiverState, action: ReceiverAction) -> session::Request {
+    use session::request::receiver::{Attach, Detach, Request};
+    let action = match action {
+        ReceiverAction::Attach => Request::Attach(Attach {
+            source: r.source.as_ref().map(source_proto),
+            config: Some(receiver_config(r)),
+        }),
+        ReceiverAction::Detach => Request::Detach(Detach {}),
+        ReceiverAction::Config => Request::Config(receiver_config(r)),
     };
-    session::Request {
-        req_id: 0,
-        request: Some(session::request::Request::Receiver(session::request::Receiver {
-            name: r.name.clone(),
-            request: Some(req),
-        })),
-    }
-}
-
-pub(crate) fn receiver_config_request(r: &ReceiverState) -> session::Request {
-    session::Request {
-        req_id: 0,
-        request: Some(session::request::Request::Receiver(session::request::Receiver {
-            name: r.name.clone(),
-            request: Some(session::request::receiver::Request::Config(shared::receiver::Config {
-                priority: r.config.priority,
-                max_spatial: r.config.max_spatial,
-                max_temporal: r.config.max_temporal,
-                min_spatial: r.config.min_spatial,
-                min_temporal: r.config.min_temporal,
-            })),
-        })),
-    }
+    request(session::request::Request::Receiver(session::request::Receiver {
+        name: r.name.clone(),
+        request: Some(action),
+    }))
 }
 pub(crate) enum SenderAction {
     Attach,
@@ -161,71 +141,50 @@ pub(crate) enum SenderAction {
     Config,
 }
 pub(crate) fn sender_request(s: &SenderState, action: SenderAction) -> session::Request {
-    let request = match action {
-        SenderAction::Attach => session::request::sender::Request::Attach(session::request::sender::Attach {
-            source: s.source.as_ref().map(|id| shared::sender::Source {
-                id: id.clone(),
-                screen: s.source_screen,
-                metadata: s.source_metadata.clone(),
-            }),
-            config: Some(shared::sender::Config {
-                priority: s.config.priority,
-                bitrate: s.config.bitrate,
-            }),
+    use session::request::sender::{Attach, Detach, Request};
+    let action = match action {
+        SenderAction::Attach => Request::Attach(Attach {
+            source: sender_source(s),
+            config: Some(sender_config(s)),
         }),
-        SenderAction::Detach => session::request::sender::Request::Detach(session::request::sender::Detach {}),
-        SenderAction::Config => session::request::sender::Request::Config(shared::sender::Config {
-            priority: s.config.priority,
-            bitrate: s.config.bitrate,
-        }),
+        SenderAction::Detach => Request::Detach(Detach {}),
+        SenderAction::Config => Request::Config(sender_config(s)),
     };
-    session::Request {
-        req_id: 0,
-        request: Some(session::request::Request::Sender(session::request::Sender {
-            name: s.name.clone(),
-            request: Some(request),
-        })),
-    }
+    request(session::request::Request::Sender(session::request::Sender {
+        name: s.name.clone(),
+        request: Some(action),
+    }))
 }
 pub(crate) enum MessageAction {
     StartPub,
     StopPub,
     Sub,
     Unsub,
-    Pub,
+    Pub(Vec<u8>),
 }
-pub(crate) fn message_request(label: &str, action: Option<MessageAction>, data: Option<Vec<u8>>) -> session::Request {
-    let req = match action.unwrap_or(MessageAction::Sub) {
-        MessageAction::StartPub => session::request::message_channel::Request::StartPub(session::request::message_channel::StartPublish {}),
-        MessageAction::StopPub => session::request::message_channel::Request::StopPub(session::request::message_channel::StopPublish {}),
-        MessageAction::Sub => session::request::message_channel::Request::Sub(session::request::message_channel::Subscribe {}),
-        MessageAction::Unsub => session::request::message_channel::Request::Unsub(session::request::message_channel::Unsubscribe {}),
-        MessageAction::Pub => session::request::message_channel::Request::Pub(session::request::message_channel::Publish { data: data.unwrap_or_default() }),
+pub(crate) fn message_request(label: &str, action: MessageAction) -> session::Request {
+    use session::request::message_channel::{Publish, Request, StartPublish, StopPublish, Subscribe, Unsubscribe};
+    let action = match action {
+        MessageAction::StartPub => Request::StartPub(StartPublish {}),
+        MessageAction::StopPub => Request::StopPub(StopPublish {}),
+        MessageAction::Sub => Request::Sub(Subscribe {}),
+        MessageAction::Unsub => Request::Unsub(Unsubscribe {}),
+        MessageAction::Pub(data) => Request::Pub(Publish { data }),
     };
-    session::Request {
-        req_id: 0,
-        request: Some(session::request::Request::MessageChannel(session::request::MessageChannel {
-            label: label.into(),
-            request: Some(req),
-        })),
-    }
+    request(session::request::Request::MessageChannel(session::request::MessageChannel {
+        label: label.into(),
+        request: Some(action),
+    }))
 }
 pub(crate) fn feature_request(sources: Vec<Source>, attach: bool) -> session::Request {
-    let src = sources.into_iter().map(|s| shared::receiver::Source { peer: s.peer, track: s.track }).collect();
+    use features::mixer::request::{Attach, Detach, Request};
+    let sources = sources.iter().map(source_proto).collect();
     let action = if attach {
-        features::mixer::request::Request::Attach(features::mixer::request::Attach { sources: src })
+        Request::Attach(Attach { sources })
     } else {
-        features::mixer::request::Request::Detach(features::mixer::request::Detach { sources: src })
+        Request::Detach(Detach { sources })
     };
-    let mixer = features::mixer::Request { request: Some(action) };
-    let feature = features::Request {
-        request: Some(features::request::Request::Mixer(mixer)),
-    };
-    session::Request {
-        req_id: 0,
-        request: Some(session::request::Request::Features(feature)),
-    }
-}
-pub(crate) fn make_join_proto(j: &JoinConfig) -> session::RoomJoin {
-    join_proto(j)
+    request(session::request::Request::Features(features::Request {
+        request: Some(features::request::Request::Mixer(features::mixer::Request { request: Some(action) })),
+    }))
 }

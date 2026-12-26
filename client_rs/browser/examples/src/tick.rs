@@ -1,14 +1,14 @@
 use crate::{
-    harness::now_ms,
     media_evidence,
     session::{js_error, Session},
 };
+use atm0s_media_client_browser::BrowserRuntime;
 use atm0s_media_client_core::{ClientEvent, Command, Kind, MixerEvent, RoomEvent};
 use wasm_bindgen::JsValue;
 
 impl Session {
     pub async fn tick(&mut self) -> Result<(), JsValue> {
-        self.runtime.pump_browser_events(now_ms());
+        self.runtime.pump_browser_events(BrowserRuntime::now_ms());
         let mut events = self.runtime.drain().await?;
         events.extend(self.runtime.take_events());
         for event in events {

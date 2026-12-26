@@ -6,6 +6,7 @@ pub(crate) struct Pending {
     pub(crate) await_rpc: bool,
 }
 
+#[derive(Default)]
 pub struct Client {
     pub(crate) cfg: ClientConfig,
     pub(crate) now: Timestamp,
@@ -48,40 +49,9 @@ impl Client {
     pub fn new(cfg: ClientConfig) -> Self {
         Self {
             cfg,
-            now: 0,
             next_operation: 1,
             next_effect: 1,
-            generation: 0,
-            session: SessionState::New,
-            conn_id: None,
-            ice_lite: false,
-            ice_ready: false,
-            ice_candidates: Vec::new(),
-            token: None,
-            gateway: None,
-            room: None,
-            join_config: None,
-            connect_pending: None,
-            connect_version: String::new(),
-            connect_preparation: VecDeque::new(),
-            connect_remote_ready: false,
-            connect_channel_ready: false,
-            restart_pending: None,
-            pending_local_sdp: None,
-            pending_remote_sdp: None,
-            negotiation_pending: None,
-            senders: vec![],
-            receivers: vec![],
-            channels: HashMap::new(),
-            operations: HashMap::new(),
-            pending: HashMap::new(),
-            active_effects: HashMap::new(),
-            deferred_sender: HashMap::new(),
-            rpc_effects: HashMap::new(),
-            rpc_followups: HashMap::new(),
-            outputs: VecDeque::new(),
-            rpc_seq: 0,
-            rpc_req: 0,
+            ..Default::default()
         }
     }
     pub fn snapshot(&self) -> ClientSnapshot {
@@ -134,7 +104,6 @@ impl Client {
         self.effect(
             operation,
             Effect::Http(HttpRequest {
-                method: HttpMethod::Post,
                 url: format!("{}/webrtc/{path}", self.gateway.as_deref().unwrap_or_default()),
                 headers: vec![
                     ("Authorization".into(), format!("Bearer {}", self.token.as_deref().unwrap_or_default())),
@@ -168,7 +137,6 @@ impl Client {
             self.effect(
                 0,
                 Effect::Http(HttpRequest {
-                    method: HttpMethod::Post,
                     url: format!("{gateway}/webrtc/{conn_id}/ice-candidate"),
                     headers: vec![("Content-Type".into(), "application/grpc".into())],
                     body: body.encode_to_vec(),
@@ -209,8 +177,6 @@ impl Client {
                 self.pending_local_sdp = Some(sdp.clone());
                 self.effect(op, Effect::SetLocalDescription { generation: self.generation, sdp });
             }
-            EffectResult::DataChannelOpen => {}
-            EffectResult::TrackReady { name, track_id } => self.event(ClientEvent::ReceiverReady { name, track_id }),
             _ => {
                 if op != 0 && self.connect_pending != Some(op) {
                     self.complete(op, Ok(OperationResult::Updated))
@@ -267,29 +233,17 @@ impl Client {
             Event::PeerLeaved(x) => self.event(ClientEvent::Room(RoomEvent::PeerLeft { peer: x.peer })),
             Event::TrackStarted(x) => self.event(ClientEvent::Room(RoomEvent::TrackStarted {
                 source: Source { peer: x.peer, track: x.track },
-                kind: if x.kind == 0 {
-                    Kind::Audio
-                } else {
-                    Kind::Video
-                },
+                kind: Kind::from_proto(x.kind),
                 metadata: x.metadata,
             })),
             Event::TrackUpdated(x) => self.event(ClientEvent::Room(RoomEvent::TrackUpdated {
                 source: Source { peer: x.peer, track: x.track },
-                kind: if x.kind == 0 {
-                    Kind::Audio
-                } else {
-                    Kind::Video
-                },
+                kind: Kind::from_proto(x.kind),
                 metadata: x.metadata,
             })),
             Event::TrackStopped(x) => self.event(ClientEvent::Room(RoomEvent::TrackStopped {
                 source: Source { peer: x.peer, track: x.track },
-                kind: if x.kind == 0 {
-                    Kind::Audio
-                } else {
-                    Kind::Video
-                },
+                kind: Kind::from_proto(x.kind),
             })),
         }
     }
@@ -327,10 +281,7 @@ impl Client {
             self.complete(p.operation, Ok(OperationResult::Updated));
         }
     }
-    pub(crate) fn send_rpc(&mut self, op: OperationId, req: session::Request, _kind: ResponseKind) {
-        self.send_rpc_raw(op, req, _kind);
-    }
-    pub(crate) fn send_rpc_raw(&mut self, op: OperationId, mut req: session::Request, kind: ResponseKind) {
+    pub(crate) fn send_rpc(&mut self, op: OperationId, mut req: session::Request, kind: ResponseKind) {
         self.rpc_seq += 1;
         self.rpc_req += 1;
         req.req_id = self.rpc_req;

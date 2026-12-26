@@ -1,9 +1,9 @@
 use crate::{
     capture::Capture,
-    harness::now_ms,
     scenarios::{self, Scenario},
     session::Session,
 };
+use atm0s_media_client_browser::BrowserRuntime;
 use atm0s_media_client_core::{ClientError, Command, Kind};
 
 impl Session {
@@ -13,14 +13,14 @@ impl Session {
                 scenarios::echo_fast::setup(&mut self.runtime).await?;
                 self.channel_ready = true;
             }
-            if now_ms().saturating_sub(self.last_publish_ms) >= 500 {
+            if BrowserRuntime::now_ms().saturating_sub(self.last_publish_ms) >= 500 {
                 self.runtime
                     .command(Command::PublishMessage {
                         label: "testing".into(),
                         data: b"client-rs echo_fast".to_vec(),
                     })
                     .await?;
-                self.last_publish_ms = now_ms();
+                self.last_publish_ms = BrowserRuntime::now_ms();
             }
             if self.message_seen {
                 self.finish_scenario();

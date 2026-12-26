@@ -1,11 +1,16 @@
 use crate::session::Session;
+use atm0s_media_client_browser::BrowserStream;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{HtmlMediaElement, HtmlVideoElement};
 
 impl Session {
     pub fn bind_stream(&self, stream_name: &str, element_id: &str) {
-        let Some(stream) = self.runtime.stream(stream_name) else { return };
+        if let Some(stream) = self.runtime.stream(stream_name) {
+            self.play(&stream, element_id);
+        }
+    }
+    pub fn play(&self, stream: &BrowserStream, element_id: &str) {
         let Some(element) = self.document.get_element_by_id(element_id).and_then(|element| element.dyn_into::<HtmlMediaElement>().ok()) else {
             return;
         };
@@ -13,7 +18,7 @@ impl Session {
             return;
         }
         element.set_src_object(Some(&stream.0));
-        self.log(&format!("render:{stream_name}->{element_id}"));
+        self.log(&format!("render:{element_id}"));
         if let Ok(promise) = element.play() {
             spawn_local(async move {
                 if let Err(error) = JsFuture::from(promise).await {

@@ -22,13 +22,10 @@ impl Client {
     fn command_inner(&mut self, op: OperationId, command: Command) -> Result<OperationId, ClientError> {
         match command {
             Command::CreateSender { name, kind, config } => {
-                if self.session == SessionState::Connected && self.negotiation_pending.is_some() {
-                    return Err(ClientError::InvalidState("negotiation in progress"));
-                }
+                self.check_can_negotiate()?;
                 if self.senders.iter().any(|x| x.name == name) {
                     return Err(ClientError::InvalidInput("duplicate sender".into()));
                 }
-                let connected = self.session == SessionState::Connected;
                 let simulcast = config.simulcast;
                 self.senders.push(SenderState {
                     name: name.clone(),
@@ -36,33 +33,15 @@ impl Client {
                     source: None,
                     source_metadata: None,
                     source_screen: false,
-                    config: config.clone(),
+                    config,
                 });
-                if connected {
-                    self.negotiation_pending = Some(op);
-                    self.effect(
-                        op,
-                        Effect::AddTransceiver {
-                            generation: self.generation,
-                            name: name.clone(),
-                            kind,
-                            direction: Direction::SendOnly,
-                            simulcast,
-                        },
-                    );
-                }
-                if !connected {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                self.add_transceiver(op, name, kind, Direction::SendOnly, simulcast);
             }
             Command::CreateReceiver { name, kind, config } => {
-                if self.session == SessionState::Connected && self.negotiation_pending.is_some() {
-                    return Err(ClientError::InvalidState("negotiation in progress"));
-                }
+                self.check_can_negotiate()?;
                 if self.receivers.iter().any(|x| x.name == name) {
                     return Err(ClientError::InvalidInput("duplicate receiver".into()));
                 }
-                let connected = self.session == SessionState::Connected;
                 self.receivers.push(ReceiverState {
                     name: name.clone(),
                     kind,
@@ -70,126 +49,53 @@ impl Client {
                     config,
                     ready: false,
                 });
-                if connected {
-                    self.negotiation_pending = Some(op);
-                    self.effect(
-                        op,
-                        Effect::AddTransceiver {
-                            generation: self.generation,
-                            name: name.clone(),
-                            kind,
-                            direction: Direction::RecvOnly,
-                            simulcast: false,
-                        },
-                    );
-                }
-                if !connected {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                self.add_transceiver(op, name, kind, Direction::RecvOnly, false);
             }
             Command::AttachSender { name, source_id } => {
-                let s = self.senders.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown sender".into()))?;
-                s.source = Some(source_id.clone());
-                let snapshot = s.clone();
-                if self.session == SessionState::Connected {
-                    let replace = self.effect(
-                        op,
-                        Effect::ReplaceTrack {
-                            generation: self.generation,
-                            name: name.clone(),
-                            source_id: Some(source_id),
-                        },
-                    );
-                    if self.pending.contains_key(&replace) {
-                        self.deferred_sender.insert(replace, (op, sender_request(&snapshot, SenderAction::Attach)));
-                    }
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let s = self.sender_mut(&name)?;
+                s.source = Some(source_id);
+                let sender = s.clone();
+                self.replace_track(op, sender, SenderAction::Attach);
             }
             Command::AttachSenderWithMetadata { name, source_id, metadata, screen } => {
-                let s = self.senders.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown sender".into()))?;
-                s.source = Some(source_id.clone());
+                let s = self.sender_mut(&name)?;
+                s.source = Some(source_id);
                 s.source_metadata = metadata;
                 s.source_screen = screen;
-                let snapshot = s.clone();
-                if self.session == SessionState::Connected {
-                    let replace = self.effect(
-                        op,
-                        Effect::ReplaceTrack {
-                            generation: self.generation,
-                            name: name.clone(),
-                            source_id: Some(source_id),
-                        },
-                    );
-                    if self.pending.contains_key(&replace) {
-                        self.deferred_sender.insert(replace, (op, sender_request(&snapshot, SenderAction::Attach)));
-                    }
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let sender = s.clone();
+                self.replace_track(op, sender, SenderAction::Attach);
             }
             Command::DetachSender { name } => {
-                let s = self.senders.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown sender".into()))?;
+                let s = self.sender_mut(&name)?;
                 s.source = None;
                 s.source_metadata = None;
                 s.source_screen = false;
-                let snapshot = s.clone();
-                if self.session == SessionState::Connected {
-                    let replace = self.effect(
-                        op,
-                        Effect::ReplaceTrack {
-                            generation: self.generation,
-                            name: name.clone(),
-                            source_id: None,
-                        },
-                    );
-                    if self.pending.contains_key(&replace) {
-                        self.deferred_sender.insert(replace, (op, sender_request(&snapshot, SenderAction::Detach)));
-                    }
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let sender = s.clone();
+                self.replace_track(op, sender, SenderAction::Detach);
             }
             Command::ConfigureSender { name, config } => {
-                let s = self.senders.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown sender".into()))?;
+                let s = self.sender_mut(&name)?;
                 s.config = config;
-                let snapshot = s.clone();
-                if self.session == SessionState::Connected {
-                    self.send_rpc(op, sender_request(&snapshot, SenderAction::Config), ResponseKind::Sender);
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let request = sender_request(s, SenderAction::Config);
+                self.send_if_connected(op, request, ResponseKind::Sender);
             }
             Command::AttachReceiver { name, source } => {
-                let r = self.receivers.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown receiver".into()))?;
+                let r = self.receiver_mut(&name)?;
                 r.source = Some(source);
-                let snapshot = r.clone();
-                if self.session == SessionState::Connected {
-                    self.send_rpc(op, receiver_request(&snapshot, true), ResponseKind::Receiver);
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let request = receiver_request(r, ReceiverAction::Attach);
+                self.send_if_connected(op, request, ResponseKind::Receiver);
             }
             Command::DetachReceiver { name } => {
-                let r = self.receivers.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown receiver".into()))?;
+                let r = self.receiver_mut(&name)?;
                 r.source = None;
-                let snapshot = r.clone();
-                if self.session == SessionState::Connected {
-                    self.send_rpc(op, receiver_request(&snapshot, false), ResponseKind::Receiver);
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let request = receiver_request(r, ReceiverAction::Detach);
+                self.send_if_connected(op, request, ResponseKind::Receiver);
             }
             Command::ConfigureReceiver { name, config } => {
-                let r = self.receivers.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown receiver".into()))?;
+                let r = self.receiver_mut(&name)?;
                 r.config = config;
-                let snapshot = r.clone();
-                if self.session == SessionState::Connected {
-                    self.send_rpc(op, receiver_config_request(&snapshot), ResponseKind::Receiver);
-                } else {
-                    self.complete(op, Ok(OperationResult::Updated));
-                }
+                let request = receiver_request(r, ReceiverAction::Config);
+                self.send_if_connected(op, request, ResponseKind::Receiver);
             }
             Command::Connect { gateway, token, offer, version, join } => {
                 if !matches!(self.session, SessionState::New | SessionState::Failed | SessionState::Closed) {
@@ -199,9 +105,9 @@ impl Client {
                 self.ice_lite = false;
                 self.ice_ready = false;
                 self.ice_candidates.clear();
-                self.gateway = Some(gateway.clone());
-                self.token = Some(token.clone());
-                self.join_config = join.clone();
+                self.gateway = Some(gateway);
+                self.token = Some(token);
+                self.join_config = join;
                 self.pending_local_sdp = offer.clone();
                 self.generation += 1;
                 self.session = SessionState::Connecting;
@@ -212,42 +118,38 @@ impl Client {
                 self.event(ClientEvent::SessionChanged(self.session));
                 self.connect_preparation.clear();
                 if offer.is_none() {
-                    self.connect_preparation.push_back(Effect::CreatePeer { generation: self.generation });
-                }
-                for sender in self.senders.iter().filter(|_| offer.is_none()) {
-                    self.connect_preparation.push_back(Effect::AddTransceiver {
-                        generation: self.generation,
-                        name: sender.name.clone(),
-                        kind: sender.kind,
-                        direction: Direction::SendOnly,
-                        simulcast: sender.config.simulcast,
-                    });
-                    if offer.is_none() {
-                        if let Some(source_id) = &sender.source {
+                    let generation = self.generation;
+                    self.connect_preparation.push_back(Effect::CreatePeer { generation });
+                    for sender in &self.senders {
+                        self.connect_preparation.push_back(Effect::AddTransceiver {
+                            generation,
+                            name: sender.name.clone(),
+                            kind: sender.kind,
+                            direction: Direction::SendOnly,
+                            simulcast: sender.config.simulcast,
+                        });
+                        if sender.source.is_some() {
                             self.connect_preparation.push_back(Effect::ReplaceTrack {
-                                generation: self.generation,
+                                generation,
                                 name: sender.name.clone(),
-                                source_id: Some(source_id.clone()),
+                                source_id: sender.source.clone(),
                             });
                         }
                     }
-                }
-                for receiver in self.receivers.iter().filter(|_| offer.is_none()) {
-                    self.connect_preparation.push_back(Effect::AddTransceiver {
-                        generation: self.generation,
-                        name: receiver.name.clone(),
-                        kind: receiver.kind,
-                        direction: Direction::RecvOnly,
-                        simulcast: false,
-                    });
+                    for receiver in &self.receivers {
+                        self.connect_preparation.push_back(Effect::AddTransceiver {
+                            generation,
+                            name: receiver.name.clone(),
+                            kind: receiver.kind,
+                            direction: Direction::RecvOnly,
+                            simulcast: false,
+                        });
+                    }
                 }
                 self.advance_connect(op);
             }
             Command::RestartIce { offer } => {
-                if self.conn_id.is_none() {
-                    return Err(ClientError::InvalidState("restart ICE"));
-                }
-                if self.restart_pending.is_some() || self.negotiation_pending.is_some() || !matches!(self.session, SessionState::Connected | SessionState::Reconnecting) {
+                if self.conn_id.is_none() || self.restart_pending.is_some() || self.negotiation_pending.is_some() || !matches!(self.session, SessionState::Connected | SessionState::Reconnecting) {
                     return Err(ClientError::InvalidState("restart ICE"));
                 }
                 self.ice_ready = false;
@@ -280,16 +182,8 @@ impl Client {
                     metadata: info.metadata.clone(),
                 });
                 self.event(ClientEvent::RoomChanged(self.room.clone()));
-                let req = session::Request {
-                    req_id: 0,
-                    request: Some(session::request::Request::Session(session::request::Session {
-                        request: Some(session::request::session::Request::Join(session::request::session::Join {
-                            info: Some(make_join_proto(&info)),
-                            token,
-                        })),
-                    })),
-                };
-                self.send_rpc_raw(op, req, ResponseKind::Session);
+                let req = session_request(session::request::session::Request::Join(session::request::session::Join { info: Some(join_proto(&info)), token }));
+                self.send_rpc(op, req, ResponseKind::Session);
             }
             Command::Leave => {
                 let req = session_request(session::request::session::Request::Leave(session::request::session::Leave {}));
@@ -301,27 +195,21 @@ impl Client {
             Command::CreateMessageChannel { label, publish } => {
                 self.channels.insert(label.clone(), publish);
                 if publish {
-                    self.rpc_followups.insert(op, message_request(&label, Some(MessageAction::StartPub), None));
-                    self.send_rpc(op, message_request(&label, Some(MessageAction::Sub), None), ResponseKind::Message);
-                } else {
-                    self.send_rpc(op, message_request(&label, Some(MessageAction::Sub), None), ResponseKind::Message);
+                    self.rpc_followups.insert(op, message_request(&label, MessageAction::StartPub));
                 }
+                self.send_rpc(op, message_request(&label, MessageAction::Sub), ResponseKind::Message);
             }
             Command::SetMessagePublishing { label, enabled } => {
-                if !self.channels.contains_key(&label) {
+                let Some(publishing) = self.channels.get_mut(&label) else {
                     return Err(ClientError::InvalidInput("unknown channel".into()));
-                }
-                self.channels.insert(label.clone(), enabled);
-                let req = message_request(
-                    &label,
-                    Some(if enabled {
-                        MessageAction::StartPub
-                    } else {
-                        MessageAction::StopPub
-                    }),
-                    None,
-                );
-                self.send_rpc(op, req, ResponseKind::Message);
+                };
+                *publishing = enabled;
+                let action = if enabled {
+                    MessageAction::StartPub
+                } else {
+                    MessageAction::StopPub
+                };
+                self.send_rpc(op, message_request(&label, action), ResponseKind::Message);
             }
             Command::PublishMessage { label, data } => {
                 if data.len() > self.cfg.max_message_size {
@@ -330,16 +218,16 @@ impl Client {
                 if self.channels.get(&label) != Some(&true) {
                     return Err(ClientError::InvalidState("channel is not publishing"));
                 }
-                self.send_rpc(op, message_request(&label, Some(MessageAction::Pub), Some(data)), ResponseKind::Message);
+                self.send_rpc(op, message_request(&label, MessageAction::Pub(data)), ResponseKind::Message);
             }
             Command::CloseMessageChannel { label } => {
-                let was_publishing = self.channels.remove(&label).unwrap_or(false);
-                if was_publishing {
-                    self.rpc_followups.insert(op, message_request(&label, Some(MessageAction::Unsub), None));
-                    self.send_rpc(op, message_request(&label, Some(MessageAction::StopPub), None), ResponseKind::Message);
+                let action = if self.channels.remove(&label).unwrap_or(false) {
+                    self.rpc_followups.insert(op, message_request(&label, MessageAction::Unsub));
+                    MessageAction::StopPub
                 } else {
-                    self.send_rpc(op, message_request(&label, Some(MessageAction::Unsub), None), ResponseKind::Message);
-                }
+                    MessageAction::Unsub
+                };
+                self.send_rpc(op, message_request(&label, action), ResponseKind::Message);
             }
             Command::MixerAttach { sources } => {
                 self.send_rpc(op, feature_request(sources, true), ResponseKind::Mixer);
@@ -356,5 +244,65 @@ impl Client {
             }
         }
         Ok(op)
+    }
+
+    fn sender_mut(&mut self, name: &str) -> Result<&mut SenderState, ClientError> {
+        self.senders.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown sender".into()))
+    }
+
+    fn receiver_mut(&mut self, name: &str) -> Result<&mut ReceiverState, ClientError> {
+        self.receivers.iter_mut().find(|x| x.name == name).ok_or_else(|| ClientError::InvalidInput("unknown receiver".into()))
+    }
+
+    fn check_can_negotiate(&self) -> Result<(), ClientError> {
+        if self.session == SessionState::Connected && self.negotiation_pending.is_some() {
+            return Err(ClientError::InvalidState("negotiation in progress"));
+        }
+        Ok(())
+    }
+
+    // Before connecting, commands only update the state that Connect will send.
+    fn add_transceiver(&mut self, op: OperationId, name: String, kind: Kind, direction: Direction, simulcast: bool) {
+        if self.session != SessionState::Connected {
+            return self.complete(op, Ok(OperationResult::Updated));
+        }
+        self.negotiation_pending = Some(op);
+        self.effect(
+            op,
+            Effect::AddTransceiver {
+                generation: self.generation,
+                name,
+                kind,
+                direction,
+                simulcast,
+            },
+        );
+    }
+
+    /// Swap the local track first, then tell the server once that succeeded.
+    fn replace_track(&mut self, op: OperationId, sender: SenderState, action: SenderAction) {
+        if self.session != SessionState::Connected {
+            return self.complete(op, Ok(OperationResult::Updated));
+        }
+        let request = sender_request(&sender, action);
+        let replace = self.effect(
+            op,
+            Effect::ReplaceTrack {
+                generation: self.generation,
+                name: sender.name,
+                source_id: sender.source,
+            },
+        );
+        if self.pending.contains_key(&replace) {
+            self.deferred_sender.insert(replace, (op, request));
+        }
+    }
+
+    fn send_if_connected(&mut self, op: OperationId, request: session::Request, kind: ResponseKind) {
+        if self.session == SessionState::Connected {
+            self.send_rpc(op, request, kind);
+        } else {
+            self.complete(op, Ok(OperationResult::Updated));
+        }
     }
 }

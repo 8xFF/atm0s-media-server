@@ -11,10 +11,8 @@ use std::collections::{HashMap, VecDeque};
 mod adapters;
 mod commands;
 mod input;
-mod runtime;
 mod wire;
 pub use adapters::{Atm0sClient, HttpClient, HttpResponse, LocalFuture, WebRtcPeer};
-pub use runtime::ClientRuntime;
 use wire::*;
 
 mod model;

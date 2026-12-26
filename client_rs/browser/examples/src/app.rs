@@ -19,14 +19,6 @@ struct App {
 thread_local! { static APP: RefCell<App> = RefCell::new(App::default()); }
 
 pub fn install(document: Document) -> Result<(), JsValue> {
-    if let Some(value) = web_sys::window()
-        .and_then(|window| window.location().search().ok())
-        .and_then(|query| query.strip_prefix("?example=").map(str::to_owned))
-    {
-        if let Some(select) = document.get_element_by_id("scenario").and_then(|element| element.dyn_into::<web_sys::HtmlSelectElement>().ok()) {
-            select.set_value(&value);
-        }
-    }
     for (id, action) in [("connect", connect as fn(Document)), ("disconnect", disconnect as fn(Document))] {
         let element = document.get_element_by_id(id).ok_or_else(|| JsValue::from_str("missing page control"))?;
         let document = document.clone();

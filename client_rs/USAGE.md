@@ -15,13 +15,11 @@ fn main() -> Result<(), ClientError> {
         MockPeer::default(),
     );
     client.register_track("microphone", "mock-track".to_owned())?;
-    client.register_stream("local", "mock-stream".to_owned())?;
-    client.register_render_target("preview", "mock-element".to_owned())?;
     Ok(())
 }
 ```
 
-For browsers, use `BrowserHttpClient` and `BrowserWebRtcPeer`, or their `BrowserClient` alias. Registered handles are `BrowserTrack`, `BrowserStream` and `web_sys::HtmlMediaElement`. `BrowserRuntime` provides browser scheduling and async command helpers; see the [example session](browser/examples/src/session.rs).
+For browsers, use `BrowserHttpClient` and `BrowserWebRtcPeer`, or their `BrowserClient` alias. `BrowserRuntime` wraps them with async command helpers; see the [example session](browser/examples/src/session.rs).
 
 ## Drive commands
 
@@ -39,7 +37,7 @@ Supply the gateway URL and a backend-issued token. Keep application secrets on t
 
 ## Media ownership
 
-The peer adapter owns registered handles and exposes received streams. Render through browser helpers or bind the streams in your application. Stop application-owned camera/microphone tracks when finished; disconnect does not stop borrowed captures.
+The peer adapter sends the registered track itself, not a copy, and exposes received streams for the application to bind. Stop application-owned camera/microphone tracks when finished; disconnect does not stop borrowed captures.
 
 For deterministic tests, script mock HTTP responses and peer events with virtual timestamps. For custom event loops, use the lower-level `Client`, `Input` and `Output` API.
 

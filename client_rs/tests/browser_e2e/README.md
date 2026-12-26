@@ -1,6 +1,6 @@
 # Browser examples and E2E
 
-The Rust/Sycamore application lives in `browser/examples`. Each scenario has its own Rust file. Node serves static assets and runs Playwright; the SDK runs as Rust/WASM.
+The Rust application lives in `browser/examples`. Each scenario has its own Rust file. Node serves static assets and runs Playwright; the SDK runs as Rust/WASM.
 
 ## Setup
 

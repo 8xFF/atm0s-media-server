@@ -2,7 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Atm0s Rust browser client lab</title><link rel="stylesheet" href="style.css" />
+    <title>Atm0s Rust browser client examples</title>
+    <style>
+      body { font: 15px sans-serif; max-width: 960px; margin: 2em auto; }
+      video { width: 45%; background: #000; }
+      pre { max-height: 260px; overflow: auto; white-space: pre-wrap; }
+      li[data-state="pass"] { color: green; }
+    </style>
   </head>
-  <body><main id="app"></main><script type="module">import init from "./pkg/atm0s_media_client_browser_examples.js"; init();</script></body>
+  <body>
+    <h1>Atm0s Rust browser client examples</h1>
+    <p>
+      <label>Scenario
+        <select id="scenario">
+          <option>echo_fast</option>
+          <option>echo_lazy</option>
+          <option>echo_simulcast</option>
+          <option>echo_restart_ice</option>
+          <option>switch_sender_track</option>
+          <option>multi_track_receivers</option>
+          <option>audio_mixer_auto</option>
+          <option>audio_mixer_manual</option>
+        </select>
+      </label>
+      <label>Gateway <input id="gateway" value="http://127.0.0.1:13100" /></label>
+      <label>Room <input id="room" value="client-rs-e2e" /></label>
+      <label>Peer <input id="peer" value="browser-a" /></label>
+      <label>Token <input id="token" type="password" autocomplete="off" /></label>
+      <button id="connect">Connect</button>
+      <button id="disconnect">Disconnect</button>
+    </p>
+    <video id="local-video" autoplay muted playsinline></video>
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="extra-video" autoplay muted playsinline hidden></video>
+    <audio id="remote-audio" autoplay></audio>
+    <ul>
+      <li data-assert="control">control: pending</li>
+      <li data-assert="scenario">scenario: pending</li>
+      <li data-assert="media">media: pending</li>
+      <li data-assert="cleanup">cleanup: pending</li>
+    </ul>
+    <pre id="event-log"></pre>
+    <script type="module">import init from "./pkg/atm0s_media_client_browser_examples.js"; init();</script>
+  </body>
 </html>

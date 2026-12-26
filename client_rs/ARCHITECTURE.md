@@ -5,7 +5,7 @@ Application
     Atm0sClient<H: HttpClient, P: WebRtcPeer>
         Client: commands → effects → completions → events
         H: HTTP requests
-        P: peer connection, tracks, streams, render targets
+        P: peer connection, tracks, received streams
 ```
 
 ## Responsibilities
@@ -14,8 +14,8 @@ Application
 - `core/src/client.rs`, `commands.rs`, `input.rs`: state, operation lifecycle and transitions.
 - `core/src/wire.rs`: shared Protobuf conversion and RPC handling.
 - `core/src/adapters.rs`: generic async facade and HTTP/peer contracts.
-- `browser/src`: fetch, WebRTC callbacks, media handles, rendering and browser scheduling.
-- `mock/src`: scripted HTTP/peer results and virtual-time execution.
+- `browser/src`: fetch, WebRTC callbacks, media handles and async command helpers.
+- `mock/src`: scripted HTTP and peer results.
 - `browser/examples/src`: shared session/UI helpers and one Rust module per scenario.
 
 `Client` is Sans-I/O: it emits effects and accepts completions, peer events and clock ticks. Adapters own I/O resources. Browser callbacks enqueue input; they do not mutate domain state. Adapter futures are local and need not implement `Send`.
@@ -42,6 +42,6 @@ Operation IDs track completion and deadlines. A new peer session advances the ge
 
 Applications own imported tracks. Detaching or disconnecting releases bindings; the application stops its captures. Browser examples own their captures and stop them during cleanup. HTTP requests own their abort controller and deadline through response-body completion or cancellation.
 
-To add an adapter, implement `HttpClient` and/or `WebRtcPeer`. The peer supplies associated `Track`, `Stream` and `RenderTarget` types, typed registrations, effect execution and callback polling. Return failures as completions so pending operations settle. For custom scheduling, drive `Client` directly or use `ClientRuntime<D>` with an `IoDriver`.
+To add an adapter, implement `HttpClient` and/or `WebRtcPeer`. The peer supplies its `Track` type, track registration, effect execution and callback polling. Return failures as completions so pending operations settle. For custom scheduling, drive `Client` directly.
 
 Native adapters, automatic reconnect, buffered-amount backpressure and broader SDK parity remain extension work.

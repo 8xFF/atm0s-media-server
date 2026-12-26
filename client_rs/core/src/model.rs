@@ -5,9 +5,6 @@ pub type OperationId = u64;
 pub type EffectId = u64;
 pub type Generation = u64;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TrackId(pub String);
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClientError {
     InvalidState(&'static str),
@@ -17,16 +14,15 @@ pub enum ClientError {
     Protocol(String),
     Timeout { operation: OperationId },
     QueueFull,
-    StaleGeneration,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SessionState {
+    #[default]
     New,
     Connecting,
     Connected,
     Reconnecting,
-    Closing,
     Closed,
     Failed,
 }
@@ -35,6 +31,15 @@ pub enum SessionState {
 pub enum Kind {
     Audio,
     Video,
+}
+impl Kind {
+    pub(crate) fn from_proto(kind: i32) -> Self {
+        if kind == 0 {
+            Self::Audio
+        } else {
+            Self::Video
+        }
+    }
 }
 impl From<Kind> for i32 {
     fn from(k: Kind) -> i32 {
@@ -229,13 +234,9 @@ pub struct MixerConfig {
     pub sources: Vec<Source>,
 }
 
-#[derive(Clone, Debug)]
-pub enum HttpMethod {
-    Post,
-}
+/// Always a POST.
 #[derive(Clone, Debug)]
 pub struct HttpRequest {
-    pub method: HttpMethod,
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
@@ -278,14 +279,6 @@ pub enum Effect {
     ClosePeer {
         generation: Generation,
     },
-    BindRender {
-        stream: String,
-        target: String,
-    },
-    UnbindRender {
-        stream: String,
-        target: String,
-    },
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
@@ -307,8 +300,6 @@ pub enum EffectResult {
     Bytes(Vec<u8>),
     Sdp(String),
     Conn { conn_id: String, sdp: String, ice_lite: bool },
-    DataChannelOpen,
-    TrackReady { name: String, track_id: String },
 }
 #[derive(Clone, Debug)]
 pub struct EffectCompletion {
@@ -337,8 +328,6 @@ pub enum ClientEvent {
     SessionChanged(SessionState),
     RoomChanged(Option<RoomInfo>),
     Room(RoomEvent),
-    SenderStatus { name: String, active: bool },
-    ReceiverStatus { name: String, active: bool },
     ReceiverReady { name: String, track_id: String },
     Message { label: String, peer: String, data: Vec<u8> },
     Mixer(MixerEvent),
@@ -357,17 +346,12 @@ pub enum RoomEvent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MixerEvent {
     OutputChanged { slot: u32, source: Option<Source> },
-    VoiceActivity { source: Source, active: bool, level: Option<i32> },
 }
 #[derive(Clone, Debug)]
 pub enum OperationResult {
     Connected,
     Disconnected,
-    Joined,
-    Left,
     Updated,
-    Published,
-    Created(String),
 }
 #[derive(Clone, Debug)]
 pub enum Output {
@@ -379,20 +363,6 @@ pub enum Input {
     EffectCompleted(EffectCompletion),
     Rtc(RtcEventEnvelope),
     Tick,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DriverError(pub String);
-
-/// Optional synchronous driver boundary for host/native adapters and tests.
-/// Browser adapters may enqueue effects and resolve them from JavaScript
-/// promises; they can use the same Effect/Input types without implementing
-/// this trait.
-pub trait IoDriver {
-    fn submit(&mut self, effect: EffectEnvelope) -> Result<(), DriverError>;
-    fn poll_input(&mut self) -> Option<Input>;
-    fn schedule_wakeup(&mut self, deadline: Option<Timestamp>);
-    fn now(&self) -> Timestamp;
 }
 
 #[derive(Clone, Debug)]

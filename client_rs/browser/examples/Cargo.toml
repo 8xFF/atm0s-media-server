@@ -15,6 +15,5 @@ media-server-protocol = { package = "atm0s-media-server-protocol", path = "../..
 prost = "0.13"
 wasm-bindgen = "=0.2.123"
 wasm-bindgen-futures = "=0.4.73"
-web-sys = { version = "=0.3.100", features = ["Window", "Location", "Document", "Element", "HtmlInputElement", "HtmlSelectElement", "Navigator", "console", "MediaStream", "MediaStreamTrack", "HtmlMediaElement", "HtmlVideoElement", "VideoPlaybackQuality", "RtcConfiguration"] }
+web-sys = { version = "=0.3.100", features = ["Window", "Document", "Element", "HtmlInputElement", "HtmlSelectElement", "Navigator", "console", "MediaStream", "MediaStreamTrack", "HtmlMediaElement", "HtmlVideoElement", "VideoPlaybackQuality", "RtcConfiguration"] }
 js-sys = "=0.3.100"
-sycamore = { version = "=0.9.2", default-features = false, features = ["web"] }

@@ -490,7 +490,6 @@ dependencies = [
  "atm0s-media-server-protocol",
  "js-sys",
  "prost",
- "sycamore",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -2747,12 +2746,6 @@ dependencies = [
  "libc",
  "windows",
 ]
-
-[[package]]
-name = "html-escape"
-version = "0.2.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c9356095b4b41197bba32173600e1582792cda618f65d12f68e2e77d273413c5"
 
 [[package]]
 name = "http"
@@ -6172,15 +6165,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slotmap"
-version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdd58c3c93c3d278ca835519292445cb4b0d4dc59ccfdf7ceadaab3f8aeb4038"
-dependencies = [
- "version_check",
-]
-
-[[package]]
 name = "slug"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6628,89 +6612,6 @@ dependencies = [
  "pin-project-lite",
  "serde",
  "serde_json",
- "web-sys",
-]
-
-[[package]]
-name = "sycamore"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92f6ab6fc21f9a534ede6713b0a18c1407ccf12ea1adc9e7af6c509f053e76e3"
-dependencies = [
- "hashbrown 0.14.5",
- "indexmap",
- "paste",
- "sycamore-core",
- "sycamore-macro",
- "sycamore-reactive",
- "sycamore-web",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
-name = "sycamore-core"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "770c4701a63be2c929fc5654982cb2f495239b1779cf2ce31dff4ce7f82ec9d5"
-dependencies = [
- "hashbrown 0.14.5",
- "paste",
- "sycamore-reactive",
-]
-
-[[package]]
-name = "sycamore-macro"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37b71839612a5ca843e501d774e6bd750f80a063ff622542500eb8455fc144cc"
-dependencies = [
- "once_cell",
- "proc-macro2",
- "quote",
- "rand 0.8.5",
- "sycamore-view-parser",
- "syn 2.0.98",
-]
-
-[[package]]
-name = "sycamore-reactive"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd7b0c93f5d4587db7a636fe08128ff97812f58cd219793252804c4ff1cca760"
-dependencies = [
- "paste",
- "slotmap",
- "smallvec",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "sycamore-view-parser"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a0ddef2ecbaa20b71dd6194dbafbfa0dc5925de2d99772381316519368e8653"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.98",
-]
-
-[[package]]
-name = "sycamore-web"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf0d42c89e84e7458adef638ece27d19d707dfa6c41bd5f8982f42b70da3dacd"
-dependencies = [
- "html-escape",
- "js-sys",
- "once_cell",
- "paste",
- "smallvec",
- "sycamore-core",
- "sycamore-macro",
- "sycamore-reactive",
- "wasm-bindgen",
  "web-sys",
 ]
 

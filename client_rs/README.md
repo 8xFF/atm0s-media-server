@@ -9,11 +9,11 @@ All packages use the repository's root Cargo workspace and require Rust 1.84 or 
 | Package | Purpose |
 | --- | --- |
 | `core` | `Atm0sClient<H, P>`, adapter contracts and event-based state machine |
-| `browser` | HTTP, WebRTC, media and rendering through Web APIs |
-| `mock` | Scripted adapters and virtual-time testing |
-| `browser/examples` | Rust/Sycamore example application |
+| `browser` | HTTP, WebRTC and media capture through Web APIs |
+| `mock` | Scripted adapters for tests |
+| `browser/examples` | Example application |
 
-HTTP and WebRTC adapters are independent generic parameters. Track, stream and render-target types belong to the peer adapter. The core has no browser or async-runtime dependency. Server Protobuf types are reused directly.
+HTTP and WebRTC adapters are independent generic parameters. The track type belongs to the peer adapter. The core has no browser or async-runtime dependency. Server Protobuf types are reused directly.
 
 ## Documentation
 

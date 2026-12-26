@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.CLIENT_RS_WEB_PORT || 4173);
-const mime = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm" };
 const server = http.createServer(async (req, res) => {
   const requested = decodeURIComponent((req.url || "/").split("?")[0]);
   const relative = requested === "/" ? "/index.html" : requested;

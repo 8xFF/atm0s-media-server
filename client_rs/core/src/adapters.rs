@@ -18,23 +18,19 @@ pub struct HttpResponse {
 }
 
 pub trait HttpClient {
-    fn request<'a>(&'a mut self, request: crate::HttpRequest) -> LocalFuture<'a, HttpResponse>;
+    fn request(&mut self, request: crate::HttpRequest) -> LocalFuture<'_, HttpResponse>;
 }
 
 pub trait WebRtcPeer {
     type Track;
-    type Stream;
-    type RenderTarget;
     fn register_track(&mut self, id: String, track: Self::Track) -> Result<(), ClientError>;
-    fn register_stream(&mut self, id: String, stream: Self::Stream) -> Result<(), ClientError>;
-    fn register_render_target(&mut self, id: String, target: Self::RenderTarget) -> Result<(), ClientError>;
     /// Return a callback event queued by the host (for example a data-channel
     /// message or an ICE candidate). The default keeps adapters that deliver
     /// callbacks by calling [`Atm0sClient::on_input`] directly lightweight.
     fn poll_input(&mut self) -> Option<Input> {
         None
     }
-    fn execute<'a>(&'a mut self, effect: Effect) -> LocalFuture<'a, EffectResult>;
+    fn execute(&mut self, effect: Effect) -> LocalFuture<'_, EffectResult>;
 }
 
 pub struct Atm0sClient<H, P> {
@@ -69,12 +65,6 @@ impl<H: HttpClient, P: WebRtcPeer> Atm0sClient<H, P> {
     }
     pub fn register_track(&mut self, id: impl Into<String>, track: P::Track) -> Result<(), ClientError> {
         self.peer.register_track(id.into(), track)
-    }
-    pub fn register_stream(&mut self, id: impl Into<String>, stream: P::Stream) -> Result<(), ClientError> {
-        self.peer.register_stream(id.into(), stream)
-    }
-    pub fn register_render_target(&mut self, id: impl Into<String>, target: P::RenderTarget) -> Result<(), ClientError> {
-        self.peer.register_render_target(id.into(), target)
     }
     pub async fn pump(&mut self) -> Result<(), ClientError> {
         for _ in 0..1024 {

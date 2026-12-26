@@ -91,12 +91,18 @@ impl Session {
                 .await
                 .map_err(js_error)?;
         }
-        session.bind_stream("local", "local-video");
+        session.play(&session.local.0, "local-video");
+        // A `MediaStreamTrack.clone()` would keep capturing after the original is muted or stopped.
+        for (name, tracks) in [("audio_main", session.local.0 .0.get_audio_tracks()), ("video_main", session.local.0 .0.get_video_tracks())] {
+            let sent = session.runtime.transceiver(name).and_then(|transceiver| transceiver.sender().track());
+            if tracks.length() > 0 && !sent.is_some_and(|sent| js_sys::Object::is(&sent, &tracks.get(0))) {
+                return Err(JsValue::from_str("SDK must send the application's own track"));
+            }
+        }
         Ok(session)
     }
 
     async fn configure_tracks(&mut self) -> Result<(), JsValue> {
-        self.runtime.register_stream("local", Clone::clone(&self.local.0 .0));
         for (kind, tracks, name) in [
             (Kind::Audio, self.local.0 .0.get_audio_tracks(), "audio_main"),
             (Kind::Video, self.local.0 .0.get_video_tracks(), "video_main"),

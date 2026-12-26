@@ -78,7 +78,7 @@ impl Client {
                 let effect = self.active_effects.remove(&c.id);
                 if let Some((deferred_op, request)) = self.deferred_sender.remove(&c.id) {
                     match c.result {
-                        Ok(_) => self.send_rpc_raw(deferred_op, request, ResponseKind::Sender),
+                        Ok(_) => self.send_rpc(deferred_op, request, ResponseKind::Sender),
                         Err(error) => self.complete(deferred_op, Err(error)),
                     }
                     return;

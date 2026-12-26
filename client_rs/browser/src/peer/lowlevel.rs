@@ -1,19 +1,22 @@
-use super::EventSink;
+use super::{EventSink, PeerEvent};
+use atm0s_media_client_core::RtcEvent;
 use js_sys::{Array, Reflect, Uint8Array};
 use wasm_bindgen::{closure::Closure, prelude::*, JsCast};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{RtcConfiguration, RtcDataChannel, RtcDataChannelInit, RtcPeerConnection, RtcRtpTransceiver, RtcSdpType, RtcSessionDescriptionInit};
+use web_sys::{
+    MessageEvent, RtcConfiguration, RtcDataChannel, RtcDataChannelInit, RtcPeerConnection, RtcPeerConnectionIceEvent, RtcRtpTransceiver, RtcSdpType, RtcSessionDescriptionInit, RtcTrackEvent,
+};
 
 pub struct BrowserPeer {
     peer: RtcPeerConnection,
     control: RtcDataChannel,
-    listeners: Vec<Closure<dyn FnMut(JsValue)>>,
+    _listeners: Vec<Closure<dyn FnMut(JsValue)>>,
 }
 
 impl BrowserPeer {
-    pub fn new(config: Option<RtcConfiguration>) -> Result<Self, JsValue> {
+    pub(super) fn new(config: Option<&RtcConfiguration>, sink: EventSink) -> Result<Self, JsValue> {
         let peer = match config {
-            Some(config) => RtcPeerConnection::new_with_configuration(&config)?,
+            Some(config) => RtcPeerConnection::new_with_configuration(config)?,
             None => RtcPeerConnection::new()?,
         };
         let init = RtcDataChannelInit::new();
@@ -21,17 +24,12 @@ impl BrowserPeer {
         init.set_id(0);
         let control = peer.create_data_channel_with_data_channel_dict("data", &init);
         control.set_binary_type(web_sys::RtcDataChannelType::Arraybuffer);
-        Ok(Self { peer, control, listeners: Vec::new() })
+        let listeners = listen(&peer, &control, sink);
+        Ok(Self { peer, control, _listeners: listeners })
     }
 
     pub fn raw(&self) -> &RtcPeerConnection {
         &self.peer
-    }
-    pub fn control(&self) -> &RtcDataChannel {
-        &self.control
-    }
-    pub fn control_open(&self) -> bool {
-        self.control.ready_state() == web_sys::RtcDataChannelState::Open
     }
 
     pub fn add_transceiver(&self, kind: &str, direction: web_sys::RtcRtpTransceiverDirection, simulcast: bool) -> Result<RtcRtpTransceiver, JsValue> {
@@ -50,8 +48,10 @@ impl BrowserPeer {
         Ok(self.peer.add_transceiver_with_str_and_init(kind, &init))
     }
 
-    pub async fn create_offer(&self) -> Result<String, JsValue> {
-        let offer = JsFuture::from(self.peer.create_offer()).await?;
+    pub async fn create_offer(&self, ice_restart: bool) -> Result<String, JsValue> {
+        let options = web_sys::RtcOfferOptions::new();
+        options.set_ice_restart(ice_restart);
+        let offer = JsFuture::from(self.peer.create_offer_with_rtc_offer_options(&options)).await?;
         Reflect::get(&offer, &"sdp".into())?.as_string().ok_or_else(|| JsValue::from_str("offer has no SDP"))
     }
 
@@ -67,13 +67,6 @@ impl BrowserPeer {
         JsFuture::from(self.peer.set_remote_description(&desc)).await.map(|_| ())
     }
 
-    pub async fn restart_ice_offer(&self) -> Result<String, JsValue> {
-        let options = web_sys::RtcOfferOptions::new();
-        options.set_ice_restart(true);
-        let offer = JsFuture::from(self.peer.create_offer_with_rtc_offer_options(&options)).await?;
-        Reflect::get(&offer, &"sdp".into())?.as_string().ok_or_else(|| JsValue::from_str("restart offer has no SDP"))
-    }
-
     pub fn send_control(&self, bytes: &[u8]) -> Result<(), JsValue> {
         self.control.send_with_u8_array(bytes)
     }
@@ -81,96 +74,51 @@ impl BrowserPeer {
         JsFuture::from(transceiver.sender().replace_track(track)).await.map(|_| ())
     }
 
-    pub fn install_event_sink(&mut self, sink: EventSink) -> Result<(), JsValue> {
-        self.clear_listeners();
-        let sink_ice = sink.clone();
-        let ice = Closure::wrap(Box::new(move |event: JsValue| {
-            if let Ok(candidate) = Reflect::get(&event, &"candidate".into()) {
-                if !candidate.is_null() && !candidate.is_undefined() {
-                    if let Ok(value) = Reflect::get(&candidate, &"candidate".into()) {
-                        let obj = js_sys::Object::new();
-                        let _ = Reflect::set(&obj, &"type".into(), &"ice_candidate".into());
-                        let _ = Reflect::set(&obj, &"candidate".into(), &value);
-                        let _ = sink_ice.call1(&JsValue::UNDEFINED, &obj);
-                    }
-                }
-            }
-        }) as Box<dyn FnMut(JsValue)>);
-        self.peer.set_onicecandidate(Some(ice.as_ref().unchecked_ref()));
-        self.listeners.push(ice);
-
-        let sink_track = sink.clone();
-        let track = Closure::wrap(Box::new(move |event: JsValue| {
-            let obj = js_sys::Object::new();
-            let _ = Reflect::set(&obj, &"type".into(), &"track".into());
-            if let Ok(value) = Reflect::get(&event, &"track".into()) {
-                let _ = Reflect::set(&obj, &"track".into(), &value);
-            }
-            if let Ok(value) = Reflect::get(&event, &"streams".into()) {
-                let _ = Reflect::set(&obj, &"streams".into(), &value);
-            }
-            if let Ok(value) = Reflect::get(&event, &"transceiver".into()) {
-                let _ = Reflect::set(&obj, &"transceiver".into(), &value);
-            }
-            let _ = sink_track.call1(&JsValue::UNDEFINED, &obj);
-        }) as Box<dyn FnMut(JsValue)>);
-        self.peer.set_ontrack(Some(track.as_ref().unchecked_ref()));
-        self.listeners.push(track);
-
-        let sink_conn = sink.clone();
-        let peer_state = self.peer.clone();
-        let state = Closure::wrap(Box::new(move |_event: JsValue| {
-            let obj = js_sys::Object::new();
-            let _ = Reflect::set(&obj, &"type".into(), &"connection_state".into());
-            let state = Reflect::get(&peer_state, &"connectionState".into())
-                .ok()
-                .and_then(|value| value.as_string())
-                .unwrap_or_else(|| "unknown".into());
-            let _ = Reflect::set(&obj, &"state".into(), &state.into());
-            let _ = sink_conn.call1(&JsValue::UNDEFINED, &obj);
-        }) as Box<dyn FnMut(JsValue)>);
-        self.peer.set_onconnectionstatechange(Some(state.as_ref().unchecked_ref()));
-        self.listeners.push(state);
-
-        let open_sink = sink.clone();
-        let open = Closure::wrap(Box::new(move |_event: JsValue| {
-            let _ = open_sink.call1(&JsValue::UNDEFINED, &"data_open".into());
-        }) as Box<dyn FnMut(JsValue)>);
-        self.control.set_onopen(Some(open.as_ref().unchecked_ref()));
-        self.listeners.push(open);
-
-        let msg_sink = sink;
-        let msg = Closure::wrap(Box::new(move |event: JsValue| {
-            if let Ok(data) = Reflect::get(&event, &"data".into()) {
-                let bytes = Uint8Array::new(&data);
-                let obj = js_sys::Object::new();
-                let _ = Reflect::set(&obj, &"type".into(), &"data_message".into());
-                let _ = Reflect::set(&obj, &"bytes".into(), &bytes);
-                let _ = msg_sink.call1(&JsValue::UNDEFINED, &obj);
-            }
-        }) as Box<dyn FnMut(JsValue)>);
-        self.control.set_onmessage(Some(msg.as_ref().unchecked_ref()));
-        self.listeners.push(msg);
-        Ok(())
-    }
-
     pub fn close(&mut self) {
-        self.clear_listeners();
-        self.peer.close();
-    }
-    fn clear_listeners(&mut self) {
         self.peer.set_onicecandidate(None);
         self.peer.set_ontrack(None);
         self.peer.set_onconnectionstatechange(None);
         self.control.set_onopen(None);
         self.control.set_onmessage(None);
-        self.listeners.clear();
+        self.peer.close();
     }
 }
 
 impl Drop for BrowserPeer {
     fn drop(&mut self) {
-        self.clear_listeners();
-        self.peer.close();
+        self.close();
     }
+}
+
+/// Forward WebRTC callbacks to `sink`; the returned closures must outlive them.
+fn listen(peer: &RtcPeerConnection, control: &RtcDataChannel, sink: EventSink) -> Vec<Closure<dyn FnMut(JsValue)>> {
+    let listener = |convert: fn(JsValue) -> Option<PeerEvent>| {
+        let sink = sink.clone();
+        Closure::<dyn FnMut(JsValue)>::new(move |event| {
+            if let Some(event) = convert(event) {
+                sink(event);
+            }
+        })
+    };
+    let ice = listener(|event| {
+        let candidate = event.unchecked_into::<RtcPeerConnectionIceEvent>().candidate()?;
+        Some(PeerEvent::Rtc(RtcEvent::LocalCandidate(candidate.candidate())))
+    });
+    let track = listener(|event| Some(PeerEvent::Track(event.unchecked_into::<RtcTrackEvent>())));
+    let state = listener(|event| {
+        let peer = Reflect::get(&event, &"target".into()).ok()?;
+        let state = Reflect::get(&peer, &"connectionState".into()).ok()?.as_string()?;
+        Some(PeerEvent::Rtc(RtcEvent::ConnectionState(state)))
+    });
+    let open = listener(|_| Some(PeerEvent::Rtc(RtcEvent::DataChannelOpen)));
+    let message = listener(|event| {
+        let data = event.unchecked_into::<MessageEvent>().data();
+        Some(PeerEvent::Rtc(RtcEvent::Data(Uint8Array::new(&data).to_vec())))
+    });
+    peer.set_onicecandidate(Some(ice.as_ref().unchecked_ref()));
+    peer.set_ontrack(Some(track.as_ref().unchecked_ref()));
+    peer.set_onconnectionstatechange(Some(state.as_ref().unchecked_ref()));
+    control.set_onopen(Some(open.as_ref().unchecked_ref()));
+    control.set_onmessage(Some(message.as_ref().unchecked_ref()));
+    vec![ice, track, state, open, message]
 }
