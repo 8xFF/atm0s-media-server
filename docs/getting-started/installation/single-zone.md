@@ -40,7 +40,7 @@ Console node will expose at least 1 tcp port and 1 udp port
 
 ```
 docker run -d --name main-console --net=host ghcr.io/8xff/atm0s-media-gateway:master \
-    --secret secr3t \
+    --secret change-me-secr3t \
     --sdn-port 10000 \
     --sdn-zone-node-id 0 \
     --http-port 8080 \
@@ -49,7 +49,7 @@ docker run -d --name main-console --net=host ghcr.io/8xff/atm0s-media-gateway:ma
 ```
 
 After node 0 started it will print out the node address like `0@/ip4/127.0.0.1/udp/10000`, you can use it as a seed node for other nodes.
-The console node also have simple UI at `http://IP:8080`, you can login with above secret: `secr3t`
+The console node also have simple UI at `http://IP:8080`, you can login with above secret: `change-me-secr3t`
 
 ![alt text](console_screen.png)
 ![alt text](console_screen2.png)
@@ -60,7 +60,7 @@ Gateway node will expose at least 1 tcp port and 1 udp port
 
 ```
 docker run -d --name gateway1 --net=host ghcr.io/8xff/atm0s-media-gateway:master \
-    --secret secr3t \
+    --secret change-me-secr3t \
     --sdn-port 10010 \
     --sdn-zone-node-id 10 \
     --http-port 3000 \
@@ -71,7 +71,7 @@ docker run -d --name gateway1 --net=host ghcr.io/8xff/atm0s-media-gateway:master
 
 ```
 docker run -d --name gateway2 --net=host ghcr.io/8xff/atm0s-media-gateway:master \
-    --secret secr3t \
+    --secret change-me-secr3t \
     --sdn-port 10011 \
     --sdn-zone-node-id 11 \
     --http-port 3001 \
@@ -91,7 +91,7 @@ In default it will store data inside a sqlite file. For connecting to other data
 
 ```bash
 docker run -d --name main-connector --net=host ghcr.io/8xff/atm0s-media-gateway:master \
-    --secret secr3t \
+    --secret change-me-secr3t \
     --sdn-port 10020 \
     --sdn-zone-node-id 20 \
     --enable-private-ip \
@@ -105,7 +105,7 @@ docker run -d --name main-connector --net=host ghcr.io/8xff/atm0s-media-gateway:
 
 ```bash
 docker run -d --name media1 --net=host ghcr.io/8xff/atm0s-media-gateway:master \
-    --secret secr3t \
+    --secret change-me-secr3t \
     --sdn-port 10100 \
     --sdn-zone-node-id 100 \
     --enable-private-ip \
@@ -117,7 +117,7 @@ docker run -d --name media1 --net=host ghcr.io/8xff/atm0s-media-gateway:master \
 
 ```bash
 docker run -d --name media2 --net=host ghcr.io/8xff/atm0s-media-gateway:master \
-    --secret secr3t \
+    --secret change-me-secr3t \
     --sdn-port 10101 \
     --sdn-zone-node-id 101 \
     --enable-private-ip \
@@ -133,7 +133,7 @@ docker run -d --name media2 --net=host ghcr.io/8xff/atm0s-media-gateway:master \
 docker run -d --name record-convert-worker --privileged \
     -e INPUT_S3_URI=http://user:password@host/atm0s-record/raw \
     -e MULTI_TENANCY_SYNC=MULTI_TENANCY_SYNC_ENDPOINT \
-    -e SECRET=secr3t \
+    -e SECRET=change-me-secr3t \
     -e HTTP_ADDR=0.0.0.0:20000 \
     --entrypoint /convert_record_worker \
     ghcr.io/8xff/atm0s-media-gateway:master
