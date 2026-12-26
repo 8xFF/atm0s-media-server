@@ -25,11 +25,9 @@ impl RoomReader {
         files.with_prefix(&self.path);
         files.with_delimiter("/");
 
-        let res = reqwest::get(files.sign(Duration::from_secs(3600)))
-            .await
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-        let text = res.text().await.map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-        let parsed = ListObjectsV2::parse_response(&text).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        let res = reqwest::get(files.sign(Duration::from_secs(3600))).await.map_err(|e| std::io::Error::other(e.to_string()))?;
+        let text = res.text().await.map_err(|e| std::io::Error::other(e.to_string()))?;
+        let parsed = ListObjectsV2::parse_response(&text).map_err(|e| std::io::Error::other(e.to_string()))?;
         Ok(parsed
             .common_prefixes
             .into_iter()

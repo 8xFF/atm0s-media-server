@@ -147,7 +147,7 @@ impl<ES: 'static + MediaEdgeSecure> MediaServerWorker<ES> {
     pub fn new(worker: u16, node_id: u32, session: u64, secret: &str, controller: bool, sdn_bind_addrs: Vec<SocketAddr>, sdn_custom_addrs: Vec<SocketAddr>, media: MediaConfig<ES>) -> Self {
         let secure = media.secure.clone(); //TODO why need this?
         let mut media_max_live = 0;
-        for (_, max) in media.max_live.iter() {
+        for max in media.max_live.values() {
             media_max_live += *max;
         }
         let node_addr = generate_node_addr(node_id, &sdn_bind_addrs, sdn_custom_addrs);

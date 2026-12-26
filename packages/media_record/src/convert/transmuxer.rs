@@ -122,9 +122,9 @@ impl RecordTransmuxer {
             let summary_put_url = summary_put_obj.sign(Duration::from_secs(3600));
             surf::put(summary_put_url).body(Body::from_string(summary_json)).await.map_err(|e| e.to_string())?;
 
-            for (_, peer) in record_summary.peers.iter() {
-                for (_, session) in peer.sessions.iter() {
-                    for (_, track) in session.track.iter() {
+            for peer in record_summary.peers.values() {
+                for session in peer.sessions.values() {
+                    for track in session.track.values() {
                         for timeline in track.timeline.iter() {
                             let path = temp_folder.join(&timeline.path);
                             let key = s3_output_path.join(&timeline.path).to_str().expect("Should convert").to_string();

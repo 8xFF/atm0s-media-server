@@ -72,7 +72,7 @@ impl MediaRecordService {
     }
 
     pub fn on_tick(&mut self, now: u64) {
-        for (_id, session) in self.sessions.iter_mut() {
+        for session in self.sessions.values_mut() {
             if let Some((req, file)) = session.tick(now) {
                 Self::process_chunk(&mut self.req_id_seed, req, file, &mut self.queue, &mut self.chunk_map, &self.worker_tx);
             }

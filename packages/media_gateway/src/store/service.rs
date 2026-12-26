@@ -214,7 +214,7 @@ impl Ord for NodeSource {
 
 impl PartialOrd for NodeSource {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.usage.cmp(&other.usage))
+        Some(self.cmp(other))
     }
 }
 
@@ -233,7 +233,7 @@ impl Ord for ZoneSource {
 
 impl PartialOrd for ZoneSource {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.usage.cmp(&other.usage))
+        Some(self.cmp(other))
     }
 }
 

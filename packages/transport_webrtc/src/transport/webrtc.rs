@@ -229,15 +229,13 @@ impl<ES: MediaEdgeSecure> TransportWebrtcInternal for TransportWebrtcSdk<ES> {
                         )))));
                 }
             }
-            State::Reconnecting { at } => {
-                if now - *at >= Duration::from_secs(TIMEOUT_SEC) {
-                    log::info!("[TransportWebrtcSdk] reconnect timed out after {:?} => switched to Disconnected", now - *at);
-                    self.state = State::Disconnected;
-                    self.queue
-                        .push_back(InternalOutput::TransportOutput(TransportOutput::Event(TransportEvent::State(TransportState::Disconnected(Some(
-                            TransportError::Timeout,
-                        ))))));
-                }
+            State::Reconnecting { at } if now - *at >= Duration::from_secs(TIMEOUT_SEC) => {
+                log::info!("[TransportWebrtcSdk] reconnect timed out after {:?} => switched to Disconnected", now - *at);
+                self.state = State::Disconnected;
+                self.queue
+                    .push_back(InternalOutput::TransportOutput(TransportOutput::Event(TransportEvent::State(TransportState::Disconnected(Some(
+                        TransportError::Timeout,
+                    ))))));
             }
             _ => {}
         }

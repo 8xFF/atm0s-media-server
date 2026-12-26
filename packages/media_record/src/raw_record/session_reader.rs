@@ -39,11 +39,9 @@ impl SessionReader {
         let mut files = self.s3.list_objects_v2(Some(&self.credentials));
         files.with_prefix(&self.path);
         files.with_delimiter("/");
-        let res = reqwest::get(files.sign(Duration::from_secs(3600)))
-            .await
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-        let text = res.text().await.map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
-        let parsed = ListObjectsV2::parse_response(&text).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        let res = reqwest::get(files.sign(Duration::from_secs(3600))).await.map_err(|e| std::io::Error::other(e.to_string()))?;
+        let text = res.text().await.map_err(|e| std::io::Error::other(e.to_string()))?;
+        let parsed = ListObjectsV2::parse_response(&text).map_err(|e| std::io::Error::other(e.to_string()))?;
         self.files = parsed.contents.into_iter().map(|f| f.key).collect::<Vec<_>>();
         self.files.sort();
         self.files.reverse();

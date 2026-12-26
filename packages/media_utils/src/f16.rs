@@ -17,7 +17,7 @@ impl F16u {
 
 impl PartialOrd for F16u {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.0.cmp(&other.0))
+        Some(self.cmp(other))
     }
 }
 
@@ -44,6 +44,6 @@ impl Ord for F16i {
 
 impl PartialOrd for F16i {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.0.cmp(&other.0))
+        Some(self.cmp(other))
     }
 }
